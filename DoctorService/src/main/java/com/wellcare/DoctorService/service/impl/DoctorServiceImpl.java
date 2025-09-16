@@ -21,7 +21,7 @@ public class DoctorServiceImpl implements DoctorService {
 	
 	private final DoctorRepository doctorRepository;	
 	
-	// Helper methods to map between DTO and Entity
+	// Entity --> DTO
     private DoctorDto mapToDto(Doctor doctor) {
         return DoctorDto.builder()
                 .id(doctor.getId())
@@ -34,6 +34,7 @@ public class DoctorServiceImpl implements DoctorService {
                 .build();
     }
 
+    // DTO --> Entity
     private Doctor mapToEntity(DoctorDto dto) {
         return Doctor.builder()
                 .name(dto.getName())
