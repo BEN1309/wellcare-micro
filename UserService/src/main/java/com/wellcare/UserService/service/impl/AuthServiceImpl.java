@@ -10,7 +10,9 @@ import com.wellcare.UserService.dto.LoginResponseDto;
 import com.wellcare.UserService.dto.SignupRequestDto;
 import com.wellcare.UserService.dto.SignupResponseDto;
 import com.wellcare.UserService.entity.User;
+import com.wellcare.UserService.event.DoctorRegisteredEvent;
 import com.wellcare.UserService.exception.DuplicateResourceException;
+import com.wellcare.UserService.kafka.DoctorRegistrationProducer;
 import com.wellcare.UserService.repository.UserRepository;
 import com.wellcare.UserService.security.JwtUtil;
 import com.wellcare.UserService.service.AuthService;
@@ -25,11 +27,12 @@ public class AuthServiceImpl implements AuthService {
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
     private final AuthenticationManager authenticationManager;
+    private final DoctorRegistrationProducer doctorRegistrationProducer;
 	
 	
 	 @Override
 	    public SignupResponseDto signup(SignupRequestDto signupRequest) {
-	        // Check duplicate username/email
+		// Check duplicate username/email
 	        if (userRepository.existsByUsername(signupRequest.getUsername())) {
 	            throw new DuplicateResourceException("Username already exists: " + signupRequest.getUsername());
 	        }
@@ -51,6 +54,17 @@ public class AuthServiceImpl implements AuthService {
 
 	        userRepository.save(user);
 
+	        // 🔹 If role is DOCTOR, send Kafka event
+	        if (user.getRole().name().equals("DOCTOR")) {
+	            DoctorRegisteredEvent event = DoctorRegisteredEvent.builder()
+	                    .userId(user.getId())
+	                    .name(user.getName())
+	                    .email(user.getEmail())
+	                    .username(user.getUsername())
+	                    .build();
+	            doctorRegistrationProducer.sendDoctorRegisteredEvent(event);
+	        }
+
 	        // Generate JWT token (auto-login)
 	        String token = jwtUtil.generateToken(user.getUsername());
 
@@ -64,6 +78,7 @@ public class AuthServiceImpl implements AuthService {
 	                .token(token)
 	                .build();
 	    }
+
 
 	    @Override
 	    public LoginResponseDto login(LoginRequestDto loginRequest) {
